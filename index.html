@@ -1,0 +1,368 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Mobility.ch Price Calculator</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4"></script>
+<style>
+  :root {
+    --bg: #f5f7fa;
+    --card: #ffffff;
+    --accent: #0066cc;
+    --accent-hover: #0052a3;
+    --text: #1a1a2e;
+    --muted: #6b7280;
+    --border: #e5e7eb;
+    --time-color: #3b82f6;
+    --km-color: #f59e0b;
+    --danger: #ef4444;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.6;
+    padding: 1.5rem;
+  }
+
+  .container {
+    max-width: 800px;
+    margin: 0 auto;
+  }
+
+  h1 {
+    font-size: 1.5rem;
+    margin-bottom: 1.5rem;
+    text-align: center;
+  }
+
+  .card {
+    background: var(--card);
+    border-radius: 12px;
+    padding: 1.5rem;
+    margin-bottom: 1.5rem;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.08);
+  }
+
+  .input-row {
+    display: flex;
+    gap: 0.75rem;
+    flex-wrap: wrap;
+    align-items: end;
+  }
+
+  .field {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+    flex: 1;
+    min-width: 120px;
+  }
+
+  .field label {
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+  }
+
+  select, input[type="number"] {
+    padding: 0.6rem 0.75rem;
+    border: 1.5px solid var(--border);
+    border-radius: 8px;
+    font-size: 0.95rem;
+    background: var(--card);
+    color: var(--text);
+    transition: border-color 0.15s;
+  }
+
+  select:focus, input:focus {
+    outline: none;
+    border-color: var(--accent);
+  }
+
+  .btn {
+    padding: 0.6rem 1.25rem;
+    border: none;
+    border-radius: 8px;
+    font-size: 0.95rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.15s;
+    white-space: nowrap;
+  }
+
+  .btn-primary {
+    background: var(--accent);
+    color: white;
+  }
+
+  .btn-primary:hover { background: var(--accent-hover); }
+
+  .btn-danger {
+    background: none;
+    color: var(--danger);
+    padding: 0.3rem 0.6rem;
+    font-size: 0.85rem;
+  }
+
+  .btn-danger:hover { background: #fef2f2; }
+
+  .chart-container {
+    position: relative;
+    width: 100%;
+    min-height: 250px;
+  }
+
+  .empty-state {
+    text-align: center;
+    color: var(--muted);
+    padding: 3rem 1rem;
+    font-size: 0.95rem;
+  }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.9rem;
+  }
+
+  th {
+    text-align: left;
+    padding: 0.6rem 0.5rem;
+    border-bottom: 2px solid var(--border);
+    font-size: 0.8rem;
+    text-transform: uppercase;
+    color: var(--muted);
+    letter-spacing: 0.03em;
+  }
+
+  td {
+    padding: 0.6rem 0.5rem;
+    border-bottom: 1px solid var(--border);
+  }
+
+  tr:last-child td { border-bottom: none; }
+
+  .cost-time { color: var(--time-color); font-weight: 600; }
+  .cost-km { color: var(--km-color); font-weight: 600; }
+  .cost-total { font-weight: 700; }
+
+  .legend {
+    display: flex;
+    gap: 1.5rem;
+    justify-content: center;
+    margin-bottom: 0.75rem;
+    font-size: 0.85rem;
+  }
+
+  .legend-item {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+  }
+
+  .legend-dot {
+    width: 12px;
+    height: 12px;
+    border-radius: 3px;
+  }
+
+  @media (max-width: 600px) {
+    .input-row { flex-direction: column; }
+    .field { min-width: 100%; }
+    .btn { width: 100%; }
+  }
+</style>
+</head>
+<body>
+
+<div class="container">
+  <h1>Mobility.ch Price Calculator</h1>
+
+  <div class="card">
+    <div class="input-row">
+      <div class="field" style="flex:2">
+        <label>Category</label>
+        <select id="category"></select>
+      </div>
+      <div class="field">
+        <label>Hours</label>
+        <input type="number" id="hours" min="0" step="0.5" value="1" placeholder="h">
+      </div>
+      <div class="field">
+        <label>Kilometers</label>
+        <input type="number" id="km" min="0" step="1" value="50" placeholder="km">
+      </div>
+      <div class="field" style="flex:0">
+        <label>&nbsp;</label>
+        <button class="btn btn-primary" onclick="addScenario()">Add Scenario</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="card" id="chartCard" style="display:none">
+    <div class="legend">
+      <div class="legend-item"><div class="legend-dot" style="background:var(--time-color)"></div> Time cost</div>
+      <div class="legend-item"><div class="legend-dot" style="background:var(--km-color)"></div> Km cost</div>
+    </div>
+    <div class="chart-container">
+      <canvas id="chart"></canvas>
+    </div>
+  </div>
+
+  <div class="card" id="tableCard" style="display:none">
+    <table>
+      <thead>
+        <tr>
+          <th>Category</th>
+          <th>Hours</th>
+          <th>Km</th>
+          <th>Time</th>
+          <th>Km</th>
+          <th>Total</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody id="scenarioBody"></tbody>
+    </table>
+  </div>
+
+  <div class="card" id="emptyCard">
+    <div class="empty-state">Add a scenario above to get started.</div>
+  </div>
+</div>
+
+<script>
+const CATEGORIES = [
+  { name: "Budget",                                    hourly: 1.64, km: 0.51 },
+  { name: "Budget (electric)",                         hourly: 1.64, km: 0.52 },
+  { name: "Economy",                                   hourly: 2.05, km: 0.59 },
+  { name: "Economy (electric)",                        hourly: 2.05, km: 0.60 },
+  { name: "Combi",                                     hourly: 2.46, km: 0.68 },
+  { name: "Combi (electric)",                          hourly: 2.46, km: 0.69 },
+  { name: "Cabrio / Emotion / Minivan / Transport",    hourly: 3.69, km: 0.92 },
+  { name: "Emotion / Minivan / Transport (electric)",  hourly: 3.69, km: 0.93 },
+];
+
+const scenarios = [];
+let chart = null;
+
+// Populate dropdown
+const catSelect = document.getElementById("category");
+CATEGORIES.forEach((c, i) => {
+  const opt = document.createElement("option");
+  opt.value = i;
+  opt.textContent = `${c.name} (${c.hourly}/h, ${c.km}/km)`;
+  if (c.name === "Combi") opt.selected = true;
+  catSelect.appendChild(opt);
+});
+
+function addScenario() {
+  const catIdx = parseInt(catSelect.value);
+  const hours = parseFloat(document.getElementById("hours").value) || 0;
+  const km = parseFloat(document.getElementById("km").value) || 0;
+  const cat = CATEGORIES[catIdx];
+
+  scenarios.push({
+    id: Date.now(),
+    category: cat.name,
+    hours,
+    km,
+    timeCost: +(cat.hourly * hours).toFixed(2),
+    kmCost: +(cat.km * km).toFixed(2),
+  });
+
+  render();
+}
+
+function removeScenario(id) {
+  const idx = scenarios.findIndex(s => s.id === id);
+  if (idx !== -1) scenarios.splice(idx, 1);
+  render();
+}
+
+function render() {
+  const hasData = scenarios.length > 0;
+  document.getElementById("chartCard").style.display = hasData ? "" : "none";
+  document.getElementById("tableCard").style.display = hasData ? "" : "none";
+  document.getElementById("emptyCard").style.display = hasData ? "none" : "";
+
+  if (!hasData) {
+    if (chart) { chart.destroy(); chart = null; }
+    return;
+  }
+
+  // Labels: short name + params
+  const labels = scenarios.map((s, i) => `#${i + 1}: ${s.hours}h, ${s.km}km`);
+  const timeData = scenarios.map(s => s.timeCost);
+  const kmData = scenarios.map(s => s.kmCost);
+
+  if (chart) chart.destroy();
+
+  chart = new Chart(document.getElementById("chart"), {
+    type: "bar",
+    data: {
+      labels,
+      datasets: [
+        {
+          label: "Time cost (CHF)",
+          data: timeData,
+          backgroundColor: "#3b82f6",
+        },
+        {
+          label: "Km cost (CHF)",
+          data: kmData,
+          backgroundColor: "#f59e0b",
+        },
+      ],
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {
+        legend: { display: false },
+        tooltip: {
+          callbacks: {
+            afterBody(items) {
+              const idx = items[0].dataIndex;
+              const s = scenarios[idx];
+              return `Total: CHF ${(s.timeCost + s.kmCost).toFixed(2)}`;
+            },
+          },
+        },
+      },
+      scales: {
+        x: { stacked: true, grid: { display: false } },
+        y: {
+          stacked: true,
+          ticks: { callback: v => `CHF ${v}` },
+          beginAtZero: true,
+        },
+      },
+    },
+  });
+
+  // Table
+  const tbody = document.getElementById("scenarioBody");
+  tbody.innerHTML = scenarios.map(s => `
+    <tr>
+      <td>${s.category}</td>
+      <td>${s.hours}</td>
+      <td>${s.km}</td>
+      <td class="cost-time">${s.timeCost.toFixed(2)}</td>
+      <td class="cost-km">${s.kmCost.toFixed(2)}</td>
+      <td class="cost-total">CHF ${(s.timeCost + s.kmCost).toFixed(2)}</td>
+      <td><button class="btn btn-danger" onclick="removeScenario(${s.id})">Remove</button></td>
+    </tr>
+  `).join("");
+}
+</script>
+
+</body>
+</html>
